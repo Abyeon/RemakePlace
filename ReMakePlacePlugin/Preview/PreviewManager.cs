@@ -227,7 +227,7 @@ public class PreviewManager : IDisposable
         }
     }
     
-    public unsafe bool CheckModeForPreview()
+    public static unsafe bool CheckModeForPreview()
     {
         HousingModule* module = Memory.Instance.HousingModule;
         if (module->IsIndoors())

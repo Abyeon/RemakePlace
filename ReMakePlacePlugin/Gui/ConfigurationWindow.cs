@@ -421,7 +421,7 @@ public class ConfigurationWindow : Window, IDisposable
         "Select a file to open",
         menuDimensions.X);
 
-        bool allowPreview = Plugin.PreviewManager.CheckModeForPreview();
+        bool allowPreview = PreviewManager.CheckModeForPreview();
         bool currentlyPreviewing = Plugin.PreviewManager.IsPreviewing;
         DrawMainMenuButton(currentlyPreviewing ? "Stop Previewing" : "Preview", () =>
         {
