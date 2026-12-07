@@ -30,7 +30,7 @@ public class SharedGroup : IDisposable
     public Vector3 Position { get; set; } = Vector3.Zero;
     public Quaternion Rotation { get; set; } = Quaternion.Identity;
     public Vector3 Scale { get; set; } = Vector3.One;
-
+    
     public Vector4? Color
     {
         get;
@@ -136,7 +136,7 @@ public class SharedGroup : IDisposable
         
         Data.Value->SetActive(true); // Doing this specifically fixes mannequin models not spawning- however if it causes issues down the road we may have to remove this line
         Data.Value->SetTransformImpl(transform);
-        if (Variant) Data.Value->PlayTimeline(1, 0); // seems you need to apply this after updating transform
+        ToggleVariant(Variant); // seems you need to apply this after updating transform
         Data.Value->SetColliderActive(false);
         
         // Some notes on this masking approach:
@@ -160,6 +160,25 @@ public class SharedGroup : IDisposable
             if (graphics == null) continue;
             graphics->UpdateCulling();
             graphics->UpdateRender();
+        }
+    }
+
+    public unsafe void ToggleVariant(bool enabled)
+    {
+        if (Data.IsNull) return;
+        
+        if (!enabled)
+        {
+            Data.Value->PlayTimeline(0, 0);
+            return;
+        }
+        
+        for (uint i = 0; i < 16; ++i)
+        {
+            if (!Data.Value->IsTimelineIndexValid(i))
+                continue;
+            
+            Data.Value->PlayTimeline(i, 0);
         }
     }
 
@@ -206,6 +225,8 @@ public class SharedGroup : IDisposable
         return layout->StainNeedsUpdating != 1;
     }
 
+    private bool stainTaskActive = false;
+    
     private void ApplyStainTask(IFramework framework)
     {
         Svc.Log.Verbose($"Applying stain {Color} to {Path}");
@@ -215,11 +236,15 @@ public class SharedGroup : IDisposable
             LoadMaterial(0, MaterialKey);
             UpdateTransform(); // fixes spinning enigma partitions... LOL
             Svc.Framework.Update -= ApplyStainTask;
+            stainTaskActive = false;
             return;
         }
         
         Svc.Log.Verbose("Failed to apply stain, attempting again..");
+        if (stainTaskActive) return;
+        
         Svc.Framework.Update += ApplyStainTask;
+        stainTaskActive = true;
     }
 
     public unsafe void SetTransparency(float transparency)

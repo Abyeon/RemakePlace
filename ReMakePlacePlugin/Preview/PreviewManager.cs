@@ -217,6 +217,7 @@ public class PreviewManager : IDisposable
                 var rotateVector = Quaternion.CreateFromAxisAngle(Vector3.UnitY, -ReMakePlacePlugin.PlotLocation.rotation);
                 var position = Vector3.Transform(item.GetLocation(), rotateVector) + ReMakePlacePlugin.PlotLocation.ToVector();
                 float rotation = item.Rotate - ReMakePlacePlugin.PlotLocation.rotation;
+                
                 PreviewItem(itemPath, position, rotation, item.Stain, item.MaterialItemKey, item.IsConsumed);
             }
             else
