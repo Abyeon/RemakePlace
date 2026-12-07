@@ -33,6 +33,7 @@ public class PreviewManager : IDisposable
     private void OnZoneInit(ZoneInitEventArgs obj)
     {
         IsPreviewing = false;
+        _cachedFurnitureStates.Clear();
         Clear();
     }
     
