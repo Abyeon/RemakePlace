@@ -86,15 +86,14 @@ public class SharedGroup : IDisposable
 
     private async Task Init()
     {
-        if (Token.IsCancellationRequested) return;
-        if (Data.IsNull) throw new InvalidOperationException("Data is null");
-    
-        while (!IsLoaded())
+        if (Token.IsCancellationRequested || Data.IsNull) return;
+        
+        while (!await Svc.Framework.Run(IsLoaded, Token))
         {
-            if (Token.IsCancellationRequested) return;
-            await Svc.Framework.DelayTicks(1, Token).ConfigureAwait(false);
+            if (Token.IsCancellationRequested || Data.IsNull) return;
+            await Svc.Framework.DelayTicks(1, Token);
         }
-    
+
         await Svc.Framework.Run(OnLoad, Token);
         // abyeon: my wip local lib usually has an update task initiated here, but preview objects don't really need to be updated.
         // If in the future there is an effort to make a local house editor, that will need to change.
@@ -102,6 +101,7 @@ public class SharedGroup : IDisposable
 
     private void OnLoad()
     {
+        ThreadSafety.AssertMainThread("Attempted to load SGL off thread!");
         UpdateTransform();
         
         // Lil example for loading aquarium stuff.
@@ -121,7 +121,7 @@ public class SharedGroup : IDisposable
 
     private unsafe bool IsLoaded()
     {
-        return !Data.IsNull && Data.Value->IsPrimaryReady();
+        return !Data.IsNull && Data.Value->IsPrimaryReady() && Data.Value->StainInfo != null;
     }
 
     public unsafe void UpdateTransform()
@@ -173,8 +173,10 @@ public class SharedGroup : IDisposable
             return;
         }
         
-        for (uint i = 0; i < 16; ++i)
+        for (uint i = 1; i < 16; ++i)
         {
+            Svc.Log.Verbose($"Toggle variant {i}");
+            
             if (!Data.Value->IsTimelineIndexValid(i))
                 continue;
             
