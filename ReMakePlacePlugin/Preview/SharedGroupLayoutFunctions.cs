@@ -14,16 +14,12 @@ namespace ReMakePlacePlugin.Preview;
 public unsafe class SharedGroupLayoutFunctions
 {
     internal delegate SharedGroupLayoutInstance* CreateDelegate(short layerKey, int a2, LayoutTransform* transform, byte* path, byte* a5, bool active, int objectIndex, int a8, nint a9, nint a10);
-    internal delegate bool ReadyToStainDelegate(SharedGroupLayoutInstance* self);
     internal delegate bool TryLoadMaterialDelegate(SharedGroupLayoutInstance* self, long slot, ushort key);
     internal delegate bool TryLoadSubMaterialDelegate(SharedGroupLayoutInstance* self, uint slot, ushort key, ushort subKey);
     internal delegate bool TryLoadAquariumDataDelegate(SharedGroupLayoutInstance* self, uint slot, ushort key, ushort size);
     
     [Signature("E8 ?? ?? ?? ?? 48 0F BF F3 48 8B C8")]
     internal CreateDelegate? CreateInternal = null;
-
-    [Signature("40 56 48 83 EC ?? 8B 91 ?? ?? ?? ?? 48 8B F1 C1 E2 ?? C1 FA ?? 85 D2 74 ?? 83 EA ?? 74 ?? 83 EA ?? 74 ?? B0")]
-    internal ReadyToStainDelegate? ReadyToStainInternal = null;
     
     [Signature("E8 ?? ?? ?? ?? 8B D7 45 33 C9")]
     internal TryLoadMaterialDelegate? TryLoadMaterialInternal = null; // Hard to name, but uses the keys provided by VaseFlower sheet
@@ -52,14 +48,6 @@ public unsafe class SharedGroupLayoutFunctions
         {
             return CreateInternal(-1, 0, &transform, pathPtr, null, true, 0, 11, 0, 0);
         }
-    }
-
-    public bool ReadyToStain(SharedGroupLayoutInstance* self)
-    {
-        if (ReadyToStainInternal == null)
-            throw new InvalidOperationException("ReadyToStain sig was not found!");
-        
-        return ReadyToStainInternal(self);
     }
 
     /// <summary>

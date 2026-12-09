@@ -1,6 +1,5 @@
 ﻿using System;
 using System.Numerics;
-using System.Text;
 using System.Threading;
 using System.Threading.Tasks;
 using Dalamud.Plugin.Services;
@@ -169,7 +168,7 @@ public class SharedGroup : IDisposable
         }
     }
 
-    private unsafe void MakeDoorSafe(Pointer<SGActionController> controller)
+    private static unsafe void MakeDoorSafe(Pointer<SGActionController> controller)
     {
         if (controller.IsNull) return;
         if (controller.Value->AnimationType != 1) return;
@@ -178,7 +177,7 @@ public class SharedGroup : IDisposable
         door.Value->AnimationType = 0; // 0 perma closed, 2 perma open. This is just to avoid collision
     }
 
-    public unsafe void ToggleVariant()
+    private unsafe void ToggleVariant()
     {
         if (Data.IsNull) return;
         
@@ -208,8 +207,8 @@ public class SharedGroup : IDisposable
             coll.SetMaterialMask(flag, enabled);
         }
     }
-    
-    public void SetColor(Vector4? color)
+
+    private void SetColor(Vector4? color)
     {
         if (Data == null || TrySetColor(color)) return;
         ApplyStainTask(null!);
@@ -218,7 +217,7 @@ public class SharedGroup : IDisposable
     private unsafe bool TrySetColor(Vector4? color)
     { 
         var layout = (LayoutManager*)Data.Value->Layout;
-        if (!Memory.SharedGroupLayoutFunctions.ReadyToStain(Data)) return false;
+        if (!Data.Value->IsPrimaryReady()) return false;
         
         ByteColor byteColor;
         if (!color.HasValue)
@@ -236,7 +235,7 @@ public class SharedGroup : IDisposable
         return layout->StainNeedsUpdating != 1;
     }
 
-    private bool stainTaskActive = false;
+    private bool _stainTaskActive;
     
     private void ApplyStainTask(IFramework framework)
     {
@@ -247,15 +246,15 @@ public class SharedGroup : IDisposable
             LoadMaterial(0, MaterialKey);
             UpdateTransform(); // fixes spinning enigma partitions... LOL
             Svc.Framework.Update -= ApplyStainTask;
-            stainTaskActive = false;
+            _stainTaskActive = false;
             return;
         }
         
         Svc.Log.Verbose("Failed to apply stain, attempting again..");
-        if (stainTaskActive) return;
+        if (_stainTaskActive) return;
         
         Svc.Framework.Update += ApplyStainTask;
-        stainTaskActive = true;
+        _stainTaskActive = true;
     }
 
     public unsafe void SetTransparency(float transparency)
@@ -268,21 +267,6 @@ public class SharedGroup : IDisposable
             if (graphics == null) continue;
             graphics->SetTransparency(transparency);
         }
-    }
-
-    // for some reason necessary, using ->GetGraphics on SGLs just doesn't work.
-    private unsafe Pointer<BgObject> GetGraphics()
-    {
-        foreach (Pointer<ChildNodeInstance> ptr in Data.Value->Instances.Instances)
-        {
-            if (ptr.Value == null) continue;
-            ILayoutInstance* instance = ptr.Value->Instance;
-            var graphics = (BgObject*)instance->GetGraphics();
-            if (graphics == null) continue;
-            return graphics;
-        }
-
-        return null;
     }
     
     /// <summary>
