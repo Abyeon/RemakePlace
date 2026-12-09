@@ -67,8 +67,6 @@ public class SharedGroup : IDisposable
 
     private unsafe bool TryCreateSharedGroup()
     {
-        Data = IMemorySpace.GetDefaultSpace()->Malloc<SharedGroupLayoutInstance>();
-
         Svc.Log.Verbose($"Attempting to create shared group {Path}");
 
         try
