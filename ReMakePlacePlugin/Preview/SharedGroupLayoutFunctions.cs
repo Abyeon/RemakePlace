@@ -2,11 +2,7 @@
 using System.Text;
 using Dalamud.Utility.Signatures;
 using ECommons.DalamudServices;
-using FFXIVClientStructs.FFXIV.Client.LayoutEngine;
 using FFXIVClientStructs.FFXIV.Client.LayoutEngine.Group;
-using FFXIVClientStructs.FFXIV.Client.LayoutEngine.Layer;
-using FFXIVClientStructs.FFXIV.Client.System.Memory;
-
 using LayoutTransform = FFXIVClientStructs.FFXIV.Client.LayoutEngine.Transform;
 
 namespace ReMakePlacePlugin.Preview;

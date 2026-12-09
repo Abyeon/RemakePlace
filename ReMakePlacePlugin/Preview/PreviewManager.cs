@@ -2,7 +2,6 @@
 using System.Collections.Generic;
 using System.Numerics;
 using System.Threading;
-using System.Threading.Tasks;
 using Dalamud.Game.ClientState;
 using ECommons;
 using ECommons.DalamudServices;

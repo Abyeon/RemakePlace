@@ -24,7 +24,6 @@ using ReMakePlacePlugin.Preview;
 using static ReMakePlacePlugin.Memory;
 using AtkValueType = FFXIVClientStructs.FFXIV.Component.GUI.AtkValueType;
 using HousingFurniture = Lumina.Excel.Sheets.HousingFurniture;
-using Task = System.Threading.Tasks.Task;
 using TaskManager = ECommons.Automation.NeoTaskManager.TaskManager;
 
 namespace ReMakePlacePlugin;
