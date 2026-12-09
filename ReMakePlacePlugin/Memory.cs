@@ -246,10 +246,10 @@ public unsafe class Memory
             {
                 string name1 = "", name2 = "";
                 if (HousingData.Instance.TryGetFurniture(obj1.housingRowId, out var furniture1))
-                    name1 = furniture1.Item.Value.Name.ToString();
+                    name1 = furniture1.Value.Item.Value.Name.ToString();
 
                 if (HousingData.Instance.TryGetFurniture(obj2.housingRowId, out var furniture2))
-                    name2 = furniture2.Item.Value.Name.ToString();
+                    name2 = furniture2.Value.Item.Value.Name.ToString();
 
                 return string.Compare(name1, name2, StringComparison.Ordinal);
             });

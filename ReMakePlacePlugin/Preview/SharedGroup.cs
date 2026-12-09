@@ -41,19 +41,21 @@ public class SharedGroup : IDisposable
         }
     }
 
-    public string Path { get; init; } = string.Empty;
+    public FurnitureRef Furniture { get; init; }
+    public string Path => Furniture.Path;
     public ushort MaterialKey { get; init; }
     public bool Variant { get; init; }
 
-    public SharedGroup(string path, CancellationToken token = new())
+    public SharedGroup(FurnitureRef furniture, CancellationToken token = new())
     {
-        if (!Svc.Data.FileExists(path))
+        Furniture = furniture;
+        
+        if (!Svc.Data.FileExists(Path))
         {
-            Svc.Log.Error($"SGB {path} not found!");
+            Svc.Log.Error($"SGB {Path} not found!");
             return;
         }
-
-        Path = path;
+        
         Token = token;
     }
 
@@ -138,7 +140,7 @@ public class SharedGroup : IDisposable
         
         Data.Value->SetActive(true); // Doing this specifically fixes mannequin models not spawning- however if it causes issues down the road we may have to remove this line
         Data.Value->SetTransformImpl(transform);
-        if (Variant) ToggleVariant(); // seems you need to apply this after updating transform
+        ToggleVariant(); // seems you need to apply this after updating transform
         Data.Value->SetColliderActive(false);
 
         MakeDoorSafe(Data.Value->ActionController1);
@@ -179,12 +181,16 @@ public class SharedGroup : IDisposable
 
     private unsafe void ToggleVariant()
     {
-        if (Data.IsNull) return;
+        if (Data.IsNull || Furniture.CustomTalk.RowId == 0) return;
+
+        if (!Variant)
+        {
+            Data.Value->PlayTimeline(0, 0);
+            return;
+        }
         
         for (uint i = 0; i < 16; ++i)
         {
-            Svc.Log.Verbose($"Toggle variant {i}");
-            
             if (!Data.Value->IsTimelineIndexValid(i))
                 continue;
             

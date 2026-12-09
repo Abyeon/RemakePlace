@@ -127,20 +127,20 @@ public class PreviewManager : IDisposable
     /// <summary>
     /// Spawns the furniture for the given path.
     /// </summary>
-    /// <param name="path">Path of furniture</param>
+    /// <param name="furniture">The row reference for the furniture</param>
     /// <param name="position">Position to spawn furniture</param>
     /// <param name="rotation">Rotation of the furniture</param>
     /// <param name="stain">RowId for the stain to use</param>
     /// <param name="materialItem">The Item rowId for the material used (Wallpaper, paintings, etc.)</param>
     /// <param name="variant">Whether this item has been toggled to a different state (plays timeline index 1)</param>
-    public void PreviewItem(string path, Vector3 position, float rotation, byte stain, uint materialItem, bool variant)
+    public void PreviewItem(FurnitureRef furniture, Vector3 position, float rotation, byte stain, uint materialItem, bool variant)
     {
         if (materialItem != 0)
         {
             ushort materialKey = GetMaterialKey(materialItem);
             if (materialKey != 0)
             {
-                Add(new SharedGroup(path, _cts.Token)
+                Add(new SharedGroup(furniture, _cts.Token)
                 {
                     MaterialKey = materialKey,
                     Position = position,
@@ -154,7 +154,7 @@ public class PreviewManager : IDisposable
         
         if (stain != 0 && Svc.Data.GetExcelSheet<Stain>().TryGetRow(stain, out var row))
         {
-            Add(new SharedGroup(path, _cts.Token)
+            Add(new SharedGroup(furniture, _cts.Token)
             {
                 Color = Utils.StainToVector4(row.Color),
                 Position = position,
@@ -165,7 +165,7 @@ public class PreviewManager : IDisposable
             return;
         }
 
-        Add(new SharedGroup(path, _cts.Token)
+        Add(new SharedGroup(furniture, _cts.Token)
         {
             Position = position,
             Rotation = Quaternion.CreateFromAxisAngle(Vector3.UnitY, rotation),
@@ -189,9 +189,7 @@ public class PreviewManager : IDisposable
         {
             if (HousingData.Instance.TryGetFurnitureByItemId(item.ItemKey, out var furniture))
             {
-                ushort model = furniture.ModelKey;
-                string itemPath = $"bgcommon/hou/indoor/general/{model:0000}/asset/fun_b0_m{model:0000}.sgb";
-                PreviewItem(itemPath, item.GetLocation(), item.Rotate, item.Stain, item.MaterialItemKey, item.IsConsumed);
+                PreviewItem(new FurnitureRef(furniture), item.GetLocation(), item.Rotate, item.Stain, item.MaterialItemKey, item.IsConsumed);
             }
             else
             {
@@ -211,14 +209,11 @@ public class PreviewManager : IDisposable
         {
             if (HousingData.Instance.TryGetYardObjectByItemId(item.ItemKey, out var furniture))
             {
-                ushort model = furniture.ModelKey;
-                string itemPath = $"bgcommon/hou/outdoor/general/{model:0000}/asset/gar_b0_m{model:0000}.sgb";
-                
                 var rotateVector = Quaternion.CreateFromAxisAngle(Vector3.UnitY, -ReMakePlacePlugin.PlotLocation.rotation);
                 var position = Vector3.Transform(item.GetLocation(), rotateVector) + ReMakePlacePlugin.PlotLocation.ToVector();
                 float rotation = item.Rotate - ReMakePlacePlugin.PlotLocation.rotation;
                 
-                PreviewItem(itemPath, position, rotation, item.Stain, item.MaterialItemKey, item.IsConsumed);
+                PreviewItem(new FurnitureRef(furniture), position, rotation, item.Stain, item.MaterialItemKey, item.IsConsumed);
             }
             else
             {
