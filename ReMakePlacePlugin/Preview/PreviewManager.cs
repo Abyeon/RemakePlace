@@ -37,6 +37,8 @@ public class PreviewManager : IDisposable
     }
     
     private readonly Dictionary<int, FurnitureState> _cachedFurnitureStates = new();
+
+    private bool furnitureShowing = true;
     
     /// <summary>
     /// Toggles the current furniture's visibility while retaining player interaction.
@@ -98,6 +100,7 @@ public class PreviewManager : IDisposable
         
         // Clear the cached furniture after stopping preview
         if (enabled) _cachedFurnitureStates.Clear();
+        furnitureShowing = enabled;
     }
     
     /// <summary>
@@ -273,7 +276,9 @@ public class PreviewManager : IDisposable
 
         Svc.Framework.Run(() =>
         {
-            ToggleRealFurniture(true);
+            if (!furnitureShowing)
+                ToggleRealFurniture(true);
+            
             Clear(true);
         });
     }
