@@ -1,5 +1,6 @@
 ﻿using System;
 using System.Numerics;
+using System.Text;
 using System.Threading;
 using System.Threading.Tasks;
 using Dalamud.Plugin.Services;
@@ -71,8 +72,15 @@ public class SharedGroup : IDisposable
 
         try
         {
-            Memory.SharedGroupLayoutFunctions.Ctor(Data);
-            Memory.SharedGroupLayoutFunctions.Init(Data, Path); 
+            var transform = new FFXIVClientStructs.FFXIV.Client.LayoutEngine.Transform
+            {
+                Translation = Position,
+                Rotation = Rotation,
+                Scale = Scale
+            };
+
+            Data = Memory.SharedGroupLayoutFunctions.Create(transform, Path);
+            
             UpdateTransform();
             return true;
         }
@@ -95,8 +103,6 @@ public class SharedGroup : IDisposable
         }
 
         await Svc.Framework.Run(OnLoad, Token);
-        // abyeon: my wip local lib usually has an update task initiated here, but preview objects don't really need to be updated.
-        // If in the future there is an effort to make a local house editor, that will need to change.
     }
 
     private void OnLoad()
@@ -114,9 +120,6 @@ public class SharedGroup : IDisposable
         // }
 
         ApplyStainTask(null!);
-        // LoadMaterial(0, MaterialKey);
-        
-        // Svc.Framework.RunOnTick(() => ApplyStainTask(null!), delayTicks: 1, cancellationToken: Token);
     }
 
     private unsafe bool IsLoaded()
@@ -136,8 +139,11 @@ public class SharedGroup : IDisposable
         
         Data.Value->SetActive(true); // Doing this specifically fixes mannequin models not spawning- however if it causes issues down the road we may have to remove this line
         Data.Value->SetTransformImpl(transform);
-        ToggleVariant(Variant); // seems you need to apply this after updating transform
+        if (Variant) ToggleVariant(); // seems you need to apply this after updating transform
         Data.Value->SetColliderActive(false);
+
+        MakeDoorSafe(Data.Value->ActionController1);
+        MakeDoorSafe(Data.Value->ActionController2);
         
         // Some notes on this masking approach:
         // - Preview furniture will cause pumps / snapping to occur with real furniture
@@ -163,17 +169,20 @@ public class SharedGroup : IDisposable
         }
     }
 
-    public unsafe void ToggleVariant(bool enabled)
+    private unsafe void MakeDoorSafe(Pointer<SGActionController> controller)
+    {
+        if (controller.IsNull) return;
+        if (controller.Value->AnimationType != 1) return;
+        
+        Pointer<SGDoorActionController> door = controller.Cast<SGDoorActionController>();
+        door.Value->AnimationType = 0; // 0 perma closed, 2 perma open. This is just to avoid collision
+    }
+
+    public unsafe void ToggleVariant()
     {
         if (Data.IsNull) return;
         
-        if (!enabled)
-        {
-            Data.Value->PlayTimeline(0, 0);
-            return;
-        }
-        
-        for (uint i = 1; i < 16; ++i)
+        for (uint i = 0; i < 16; ++i)
         {
             Svc.Log.Verbose($"Toggle variant {i}");
             
