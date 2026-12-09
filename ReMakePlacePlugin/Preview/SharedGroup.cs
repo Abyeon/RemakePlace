@@ -187,7 +187,7 @@ public class SharedGroup : IDisposable
             return;
         }
         
-        for (uint i = 0; i < 16; ++i)
+        for (uint i = 1; i < 16; ++i)
         {
             if (!Data.Value->IsTimelineIndexValid(i))
                 continue;
