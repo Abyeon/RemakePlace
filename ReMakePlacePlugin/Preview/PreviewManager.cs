@@ -138,13 +138,13 @@ public class PreviewManager : IDisposable
         {
             var queue = new Queue<HousingItem>(Plugin.InteriorItemList);
             if (!ignoreCurrentFurniture) ToggleRealFurniture(false);
-            Svc.Framework.RunOnTick(() => PreviewInteriorItems(queue));
+            Svc.Framework.RunOnTick(() => PreviewInteriorItems(queue), cancellationToken: _cts.Token);
         }
         else if (Memory.Instance.GetCurrentTerritory() == Memory.HousingArea.Outdoors)
         {
             Plugin.GetPlotLocation(); // update current plot
             var queue = new Queue<HousingItem>(Plugin.ExteriorItemList);
-            Svc.Framework.RunOnTick(() => PreviewExteriorItems(queue));
+            Svc.Framework.RunOnTick(() => PreviewExteriorItems(queue), cancellationToken: _cts.Token);
         }
 
         IsPreviewing = true;
