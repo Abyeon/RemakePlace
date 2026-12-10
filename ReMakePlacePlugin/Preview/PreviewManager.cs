@@ -1,5 +1,6 @@
 ﻿using System;
 using System.Collections.Generic;
+using System.IO;
 using System.Numerics;
 using System.Threading;
 using Dalamud.Game.ClientState;
@@ -21,12 +22,28 @@ public class PreviewManager : IDisposable
     public bool IsPreviewing { get; private set; }
     
     private CancellationTokenSource _cts = new();
-    private ReMakePlacePlugin Plugin { get; init; }
+    private ReMakePlacePlugin Plugin { get; }
+    
+    private FileSystemWatcher SaveWatcher { get; }
 
     public PreviewManager(ReMakePlacePlugin plugin)
     {
         Svc.ClientState.ZoneInit += OnZoneInit;
         Plugin = plugin;
+
+        SaveWatcher = new FileSystemWatcher();
+        SaveWatcher.NotifyFilter = NotifyFilters.LastWrite;
+        SaveWatcher.Changed += OnFileSaved;
+    }
+
+    private void OnFileSaved(object sender, FileSystemEventArgs e)
+    {
+        if (!IsPreviewing) return;
+        Svc.Framework.Run(() =>
+        {
+            Clear();
+            PreviewLayout(true);
+        });
     }
 
     private void OnZoneInit(ZoneInitEventArgs obj)
@@ -38,7 +55,7 @@ public class PreviewManager : IDisposable
     
     private readonly Dictionary<int, FurnitureState> _cachedFurnitureStates = new();
 
-    private bool furnitureShowing = true;
+    private bool _furnitureShowing = true;
     
     /// <summary>
     /// Toggles the current furniture's visibility while retaining player interaction.
@@ -100,21 +117,29 @@ public class PreviewManager : IDisposable
         
         // Clear the cached furniture after stopping preview
         if (enabled) _cachedFurnitureStates.Clear();
-        furnitureShowing = enabled;
+        _furnitureShowing = enabled;
     }
     
     /// <summary>
     /// Preview all the items in the current housing layout.
     /// </summary>
-    public void PreviewLayout()
+    public void PreviewLayout(bool ignoreCurrentFurniture = false)
     {
         SaveLayoutManager.ImportLayout(Plugin.Config.SaveLocation);
+        
+        SaveWatcher.Path = Path.GetDirectoryName(Plugin.Config.SaveLocation) ?? throw new InvalidOperationException();
+        SaveWatcher.Filter = Path.GetFileName(Plugin.Config.SaveLocation);
+        if (!SaveWatcher.EnableRaisingEvents)
+        {
+            SaveWatcher.EnableRaisingEvents = true;
+        }
+        
         if (!CheckModeForPreview()) return;
         
         if (Memory.Instance.GetCurrentTerritory() == Memory.HousingArea.Indoors)
         {
             var queue = new Queue<HousingItem>(Plugin.InteriorItemList);
-            ToggleRealFurniture(false);
+            if (!ignoreCurrentFurniture) ToggleRealFurniture(false);
             Svc.Framework.RunOnTick(() => PreviewInteriorItems(queue));
         }
         else if (Memory.Instance.GetCurrentTerritory() == Memory.HousingArea.Outdoors)
@@ -273,10 +298,11 @@ public class PreviewManager : IDisposable
     public void Dispose()
     {
         Svc.ClientState.ZoneInit -= OnZoneInit;
+        SaveWatcher.Changed -= OnFileSaved;
 
         Svc.Framework.Run(() =>
         {
-            if (!furnitureShowing)
+            if (!_furnitureShowing)
                 ToggleRealFurniture(true);
             
             Clear(true);
