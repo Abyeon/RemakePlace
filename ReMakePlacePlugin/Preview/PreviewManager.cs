@@ -297,6 +297,8 @@ public class PreviewManager : IDisposable
     {
         Svc.ClientState.ZoneInit -= OnZoneInit;
         SaveWatcher.Changed -= OnFileSaved;
+        
+        SaveWatcher.Dispose();
 
         Svc.Framework.Run(() =>
         {
