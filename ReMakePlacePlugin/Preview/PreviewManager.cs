@@ -126,13 +126,11 @@ public class PreviewManager : IDisposable
     public void PreviewLayout(bool ignoreCurrentFurniture = false)
     {
         SaveLayoutManager.ImportLayout(Plugin.Config.SaveLocation);
-        
+
+        SaveWatcher.EnableRaisingEvents = false;
         SaveWatcher.Path = Path.GetDirectoryName(Plugin.Config.SaveLocation) ?? throw new InvalidOperationException();
         SaveWatcher.Filter = Path.GetFileName(Plugin.Config.SaveLocation);
-        if (!SaveWatcher.EnableRaisingEvents)
-        {
-            SaveWatcher.EnableRaisingEvents = true;
-        }
+        SaveWatcher.EnableRaisingEvents = true;
         
         if (!CheckModeForPreview()) return;
         
