@@ -1,6 +1,7 @@
 ﻿using System;
 using System.Collections.Generic;
 using System.IO;
+using System.Linq;
 using System.Numerics;
 using System.Threading;
 using Dalamud.Game.ClientState;
@@ -12,6 +13,7 @@ using FFXIVClientStructs.FFXIV.Client.LayoutEngine.Group;
 using FFXIVClientStructs.Interop;
 using Lumina.Excel.Sheets;
 using ReMakePlacePlugin.Objects;
+using ReMakePlacePlugin.Util;
 using HousingFurniture = FFXIVClientStructs.FFXIV.Client.Game.HousingFurniture;
 
 namespace ReMakePlacePlugin.Preview;
@@ -50,13 +52,21 @@ public class PreviewManager : IDisposable
     {
         IsPreviewing = false;
         _cachedFurnitureStates.Clear();
+        _furnitureShowing = true;
         Clear();
     }
     
     private readonly Dictionary<int, FurnitureState> _cachedFurnitureStates = new();
 
     private bool _furnitureShowing = true;
-    
+
+    // store start/end for preview plot so preview can be ended from anywhere
+    private int _previewYardStart;
+    private int _previewYardEnd;
+
+    // store the plot location so hot reloads keep previewing on the original plot
+    private Location _previewPlotLocation;
+
     /// <summary>
     /// Toggles the current furniture's visibility while retaining player interaction.
     /// </summary>
@@ -66,11 +76,19 @@ public class PreviewManager : IDisposable
         HousingManager* man = HousingManager.Instance();
         if (man is null) return;
 
-        HousingFurnitureManager* furnMan = man->GetFurnitureManager();
-        if (furnMan is null) return;
-
         GameObjectManager* gameObjectManager = GameObjectManager.Instance();
         if (gameObjectManager is null) return;
+
+        // Outdoors furniture
+        if (Memory.Instance.GetCurrentTerritory() == Memory.HousingArea.Outdoors)
+        {
+            ToggleRealOutdoorFurniture(man, gameObjectManager, enabled);
+            _furnitureShowing = enabled;
+            return;
+        }
+
+        HousingFurnitureManager* furnMan = man->GetFurnitureManager();
+        if (furnMan is null) return;
 
         // Toggle event npcs
         foreach (Pointer<GameObject> obj in gameObjectManager->Objects.IndexSorted)
@@ -91,33 +109,104 @@ public class PreviewManager : IDisposable
             
             var obj = (HousingObject*)arr.Objects[index].Value;
             if (obj == null) continue;
-            
-            SharedGroupLayoutInstance* group = obj->SharedGroupLayoutInstance;
-            if (group == null) continue;
 
-            switch (enabled)
-            {
-                case true:
-                    if (!_cachedFurnitureStates.TryGetValue(index, out var state))
-                    {
-                        group->SetActive(true);
-                        break;
-                    }
-                    
-                    state.ApplyStateTo(obj);
-                    break;
-                case false:
-                    _cachedFurnitureStates.Add(index, new FurnitureState(obj));
-                    
-                    group->SetActive(false);
-                    group->SetColliderActive(true); // cool that this works :D
-                    break;
-            }
+            ToggleHousingObject(index, obj, enabled);
         }
         
         // Clear the cached furniture after stopping preview
         if (enabled) _cachedFurnitureStates.Clear();
         _furnitureShowing = enabled;
+    }
+
+    private unsafe void SavePreviewPlot()
+    {
+        Plugin.GetPlotLocation(); // update current plot
+        _previewPlotLocation = ReMakePlacePlugin.PlotLocation;
+
+        byte plot = Memory.Instance.HousingModule->outdoorTerritory->Plot;
+
+        // A plot's yard indexs run up to where the next plot starts, also works for plots 30/60
+        _previewYardStart = ReMakePlacePlugin.GetYardIndex(plot, 0);
+        _previewYardEnd = ReMakePlacePlugin.GetYardIndex((byte)(plot + 1), 0);
+    }
+
+    // The cache for outdoors is saved by yard index, rather than object index
+    private unsafe void ToggleRealOutdoorFurniture(HousingManager* man, GameObjectManager* gameObjectManager, bool enabled)
+    {
+        HousingFurnitureManager* furnMan = man->GetFurnitureManager();
+        if (furnMan is null) return;
+
+        var itemPositions = new List<Vector3>();
+
+        // Toggle normal yard furniture
+        ref var arr = ref furnMan->ObjectManager.ObjectArray;
+        Span<HousingFurniture> furnitureMemory = furnMan->FurnitureMemory;
+        for (int yardIndex = _previewYardStart; yardIndex < _previewYardEnd; yardIndex++)
+        {
+            int index = furnitureMemory[yardIndex].Index;
+            if ((uint)index >= (uint)arr.Objects.Length) continue; // comes back as -1 for empty slots, mailboxes, stables, etc
+
+            var obj = (HousingObject*)arr.Objects[index].Value;
+            if (obj == null) continue;
+            if (obj->HousingFurnitureIndex != yardIndex) continue;
+
+            itemPositions.Add(obj->Position);
+            ToggleHousingObject(yardIndex, obj, enabled);
+        }
+
+        // Toggle mailboxes, stables, etc
+        foreach (Pointer<GameObject> ptr in gameObjectManager->Objects.IndexSorted)
+        {
+            if (ptr.IsNull) continue;
+            if (ptr.Value->GetObjectKind() != ObjectKind.HousingEventObject) continue;
+
+            var obj = (HousingObject*)ptr.Value;
+            if (obj->HousingFurnitureIndex < _previewYardStart || obj->HousingFurnitureIndex >= _previewYardEnd) continue;
+
+            itemPositions.Add(obj->Position);
+            ToggleHousingObject(obj->HousingFurnitureIndex, obj, enabled);
+        }
+
+        // Toggle event npcs standing on their parent item because charactermanager is optional :)
+        foreach (Pointer<GameObject> obj in gameObjectManager->Objects.IndexSorted)
+        {
+            if (obj.IsNull) continue;
+            if (obj.Value->GetObjectKind() != ObjectKind.EventNpc) continue;
+
+            Vector3 npcPosition = obj.Value->Position;
+            //constant is to cope with two chocos being stabled side-by-side instead of centered
+            if (!itemPositions.Any(p => Vector2.Distance(new(p.X, p.Z), new(npcPosition.X, npcPosition.Z)) <= 1.2f)) continue;
+
+            obj.Value->SetVisibility((byte)(enabled ? 0 : 1));
+        }
+
+        // Clear the cached furniture after stopping preview
+        if (enabled) _cachedFurnitureStates.Clear();
+    }
+
+    private unsafe void ToggleHousingObject(int key, HousingObject* obj, bool enabled)
+    {
+        SharedGroupLayoutInstance* group = obj->SharedGroupLayoutInstance;
+        if (group == null) return;
+
+        switch (enabled)
+        {
+            case true:
+                if (!_cachedFurnitureStates.TryGetValue(key, out var state))
+                {
+                    group->SetActive(true);
+                    break;
+                }
+
+                state.ApplyStateTo(obj);
+                break;
+            case false:
+                _cachedFurnitureStates.Add(key, new FurnitureState(obj));
+
+                group->SetActive(false);
+                group->SetColliderActive(true); // cool that this works :D
+                break;
+        }
     }
     
     /// <summary>
@@ -142,8 +231,10 @@ public class PreviewManager : IDisposable
         }
         else if (Memory.Instance.GetCurrentTerritory() == Memory.HousingArea.Outdoors)
         {
-            Plugin.GetPlotLocation(); // update current plot
+            if (!ignoreCurrentFurniture) SavePreviewPlot(); // save the plot when preview starts - hotreload passes true, so plot won't be re-checked
+
             var queue = new Queue<HousingItem>(Plugin.ExteriorItemList);
+            if (!ignoreCurrentFurniture) ToggleRealFurniture(false);
             Svc.Framework.RunOnTick(() => PreviewExteriorItems(queue), cancellationToken: _cts.Token);
         }
 
@@ -235,9 +326,9 @@ public class PreviewManager : IDisposable
         {
             if (HousingData.Instance.TryGetYardObjectByItemId(item.ItemKey, out var furniture))
             {
-                var rotateVector = Quaternion.CreateFromAxisAngle(Vector3.UnitY, -ReMakePlacePlugin.PlotLocation.rotation);
-                var position = Vector3.Transform(item.GetLocation(), rotateVector) + ReMakePlacePlugin.PlotLocation.ToVector();
-                float rotation = item.Rotate - ReMakePlacePlugin.PlotLocation.rotation;
+                var rotateVector = Quaternion.CreateFromAxisAngle(Vector3.UnitY, -_previewPlotLocation.rotation);
+                var position = Vector3.Transform(item.GetLocation(), rotateVector) + _previewPlotLocation.ToVector();
+                float rotation = item.Rotate - _previewPlotLocation.rotation;
                 
                 PreviewItem(new FurnitureRef(furniture), position, rotation, item.Stain, item.MaterialItemKey, item.IsConsumed);
             }

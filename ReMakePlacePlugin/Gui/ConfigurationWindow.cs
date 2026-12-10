@@ -428,14 +428,15 @@ public class ConfigurationWindow : Window, IDisposable
             if (currentlyPreviewing)
             {
                 Svc.Framework.Run(() => Plugin.PreviewManager.Clear());
-                if (Memory.Instance.GetCurrentTerritory() == Memory.HousingArea.Indoors)
-                    Plugin.PreviewManager.ToggleRealFurniture(true);
+                Plugin.PreviewManager.ToggleRealFurniture(true);
             }
             else
             {
                 Plugin.PreviewManager.PreviewLayout();
             }
-        }, !allowPreview, allowPreview ? "Preview the layout!" : "You must be within a plot to preview!", menuDimensions.X);
+        }, !currentlyPreviewing && !allowPreview,
+           currentlyPreviewing ? "Stop previewing the layout." : allowPreview ? "Preview the layout!" : "You must be within a plot to preview!",
+           menuDimensions.X);
 
         DrawMainMenuButton("Apply", () =>
         {
