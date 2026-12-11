@@ -346,7 +346,7 @@ public class PreviewManager : IDisposable
             return true;
 
         // Returns false if not in a plot, true if in a plot.
-        return !module->IsOutdoors() || (byte)(module->currentTerritory->Plot + 1) != 0;
+        return module->IsOutdoors() && (byte)(module->currentTerritory->Plot + 1) != 0;
     }
 
     public SharedGroup this[uint id] => Furniture[id];
