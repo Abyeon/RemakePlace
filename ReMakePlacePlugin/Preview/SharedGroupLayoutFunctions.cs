@@ -10,7 +10,7 @@ namespace ReMakePlacePlugin.Preview;
 
 public unsafe class SharedGroupLayoutFunctions
 {
-    internal delegate SharedGroupLayoutInstance* CreateDelegate(short layerKey, int a2, LayoutTransform* transform, byte* path, byte* a5, bool active, int objectIndex, int a8, nint a9, nint a10);
+    internal delegate SharedGroupLayoutInstance* CreateDelegate(ushort layerKey, int a2, LayoutTransform* transform, byte* path, byte* a5, bool active, int objectIndex, int a8, nint a9, nint a10);
     internal delegate ILayoutInstance* DestroyDelegate(SharedGroupLayoutInstance** self, nint a2);
     internal delegate bool TryLoadMaterialDelegate(SharedGroupLayoutInstance* self, long slot, ushort key);
     internal delegate bool TryLoadSubMaterialDelegate(SharedGroupLayoutInstance* self, uint slot, ushort key, ushort subKey);
@@ -47,7 +47,7 @@ public unsafe class SharedGroupLayoutFunctions
 
         fixed (byte* pathPtr = buffer)
         {
-            return CreateInternal(-1, 0, &transform, pathPtr, null, true, 0, 11, 0, 0);
+            return CreateInternal(0xFFFF, 0, &transform, pathPtr, null, true, 0, 11, 0, 0);
         }
     }
 
