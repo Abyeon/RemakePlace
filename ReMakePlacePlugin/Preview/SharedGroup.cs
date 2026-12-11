@@ -11,7 +11,6 @@ using FFXIVClientStructs.FFXIV.Client.Graphics.Scene;
 using FFXIVClientStructs.FFXIV.Client.LayoutEngine;
 using FFXIVClientStructs.FFXIV.Client.LayoutEngine.Group;
 using FFXIVClientStructs.FFXIV.Client.LayoutEngine.Node;
-using FFXIVClientStructs.FFXIV.Client.System.Memory;
 using FFXIVClientStructs.FFXIV.Common.Component.BGCollision;
 using FFXIVClientStructs.Interop;
 using ReMakePlacePlugin.Extensions;
@@ -286,7 +285,7 @@ public class SharedGroup : IDisposable
 
         try
         {
-            Memory.SharedGroupLayoutFunctions.TryLoadMaterial(Data.Value, slot, key);
+            Memory.SharedGroupLayoutFunctions.TryLoadMaterial(Data, slot, key);
             Svc.Log.Verbose($"Successfully loaded material {key}");
         }
         catch (Exception e)
@@ -307,7 +306,7 @@ public class SharedGroup : IDisposable
         if (Data.IsNull) return;
         try
         {
-            Memory.SharedGroupLayoutFunctions.TryLoadSubMaterial(Data.Value, slot, key, subKey);
+            Memory.SharedGroupLayoutFunctions.TryLoadSubMaterial(Data, slot, key, subKey);
             Svc.Log.Verbose($"Successfully loaded sub material {key}");
         }
         catch (Exception e)
@@ -328,7 +327,7 @@ public class SharedGroup : IDisposable
         if (Data.IsNull) return;
         try
         {
-            Memory.SharedGroupLayoutFunctions.TryLoadAquariumData(Data.Value, slot, key, size);
+            Memory.SharedGroupLayoutFunctions.TryLoadAquariumData(Data, slot, key, size);
             Svc.Log.Verbose($"Successfully loaded aquarium data {key}");
         }
         catch (Exception e)
@@ -345,8 +344,7 @@ public class SharedGroup : IDisposable
         ThreadSafety.AssertMainThread();
 
         if (Data.IsNull) return;
-        Data.Value->Deinit();
-        Data.Value->Dtor(1);
+        Memory.SharedGroupLayoutFunctions.Destroy(Data);
         Data = null;
     }
 }

@@ -2,6 +2,7 @@
 using System.Text;
 using Dalamud.Utility.Signatures;
 using ECommons.DalamudServices;
+using FFXIVClientStructs.FFXIV.Client.LayoutEngine;
 using FFXIVClientStructs.FFXIV.Client.LayoutEngine.Group;
 using LayoutTransform = FFXIVClientStructs.FFXIV.Client.LayoutEngine.Transform;
 
@@ -10,12 +11,16 @@ namespace ReMakePlacePlugin.Preview;
 public unsafe class SharedGroupLayoutFunctions
 {
     internal delegate SharedGroupLayoutInstance* CreateDelegate(short layerKey, int a2, LayoutTransform* transform, byte* path, byte* a5, bool active, int objectIndex, int a8, nint a9, nint a10);
+    internal delegate ILayoutInstance* DestroyDelegate(SharedGroupLayoutInstance** self, nint a2);
     internal delegate bool TryLoadMaterialDelegate(SharedGroupLayoutInstance* self, long slot, ushort key);
     internal delegate bool TryLoadSubMaterialDelegate(SharedGroupLayoutInstance* self, uint slot, ushort key, ushort subKey);
     internal delegate bool TryLoadAquariumDataDelegate(SharedGroupLayoutInstance* self, uint slot, ushort key, ushort size);
     
     [Signature("E8 ?? ?? ?? ?? 48 0F BF F3 48 8B C8")]
     internal CreateDelegate? CreateInternal = null;
+    
+    [Signature("E8 ?? ?? ?? ?? 33 C0 0F 57 C9")]
+    internal DestroyDelegate? DestroyInternal = null;
     
     [Signature("E8 ?? ?? ?? ?? 8B D7 45 33 C9")]
     internal TryLoadMaterialDelegate? TryLoadMaterialInternal = null; // Hard to name, but uses the keys provided by VaseFlower sheet
@@ -44,6 +49,14 @@ public unsafe class SharedGroupLayoutFunctions
         {
             return CreateInternal(-1, 0, &transform, pathPtr, null, true, 0, 11, 0, 0);
         }
+    }
+
+    public void Destroy(SharedGroupLayoutInstance* self)
+    {
+        if (DestroyInternal is null)
+            throw new InvalidOperationException("Destroy sig was not found!");
+
+        DestroyInternal(&self, 0);
     }
 
     /// <summary>
