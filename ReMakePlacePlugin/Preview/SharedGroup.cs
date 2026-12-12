@@ -53,7 +53,9 @@ public class SharedGroup : IDisposable
     public void Spawn()
     {
         if (!TryCreateSharedGroup()) return;
-        Task.Run(Init, Token);
+        UpdateTransform();
+        
+        Svc.Framework.Run(Init, Token);
     }
 
     private unsafe bool TryCreateSharedGroup()
@@ -97,6 +99,13 @@ public class SharedGroup : IDisposable
     {
         ThreadSafety.AssertMainThread("Attempted to load SGL off thread!");
         UpdateTransform();
+
+        if (MaterialKey != 0)
+        {
+            LoadMaterial(0, MaterialKey);
+            return;
+        }
+        
         StartStainTask();
         
         // Lil example for loading aquarium stuff.
@@ -246,9 +255,7 @@ public class SharedGroup : IDisposable
         if (TrySetColor())
         {
             Svc.Log.Verbose("Successfully applied stain!");
-            LoadMaterial(0, MaterialKey);
             UpdateTransform(); // fixes spinning enigma partitions... LOL
-            
             StopStainTask();
             return;
         }
