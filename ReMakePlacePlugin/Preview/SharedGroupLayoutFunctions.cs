@@ -2,7 +2,6 @@
 using System.Text;
 using Dalamud.Utility.Signatures;
 using ECommons.DalamudServices;
-using FFXIVClientStructs.FFXIV.Client.LayoutEngine;
 using FFXIVClientStructs.FFXIV.Client.LayoutEngine.Group;
 using LayoutTransform = FFXIVClientStructs.FFXIV.Client.LayoutEngine.Transform;
 
@@ -11,7 +10,7 @@ namespace ReMakePlacePlugin.Preview;
 public unsafe class SharedGroupLayoutFunctions
 {
     internal delegate SharedGroupLayoutInstance* CreateDelegate(ushort layerKey, int a2, LayoutTransform* transform, byte* path, byte* a5, bool active, int objectIndex, int a8, nint a9, nint a10);
-    internal delegate ILayoutInstance* DestroyDelegate(SharedGroupLayoutInstance** self, nint a2);
+    internal delegate SharedGroupLayoutInstance* DestroyDelegate(SharedGroupLayoutInstance** self, nint a2);
     internal delegate bool TryLoadMaterialDelegate(SharedGroupLayoutInstance* self, long slot, ushort key);
     internal delegate bool TryLoadSubMaterialDelegate(SharedGroupLayoutInstance* self, uint slot, ushort key, ushort subKey);
     internal delegate bool TryLoadAquariumDataDelegate(SharedGroupLayoutInstance* self, uint slot, ushort key, ushort size);
@@ -51,12 +50,12 @@ public unsafe class SharedGroupLayoutFunctions
         }
     }
 
-    public void Destroy(SharedGroupLayoutInstance* self)
+    public SharedGroupLayoutInstance* Destroy(SharedGroupLayoutInstance* self)
     {
         if (DestroyInternal is null)
             throw new InvalidOperationException("Destroy sig was not found!");
 
-        DestroyInternal(&self, 0);
+        return DestroyInternal(&self, 0);
     }
 
     /// <summary>

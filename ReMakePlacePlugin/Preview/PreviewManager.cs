@@ -268,22 +268,10 @@ public class PreviewManager : IDisposable
                 return;
             }
         }
-        
-        if (stain != 0 && Svc.Data.GetExcelSheet<Stain>().TryGetRow(stain, out var row))
-        {
-            Add(new SharedGroup(furniture, _cts.Token)
-            {
-                Color = Utils.StainToVector4(row.Color),
-                Position = position,
-                Rotation = Quaternion.CreateFromAxisAngle(Vector3.UnitY, rotation),
-                Variant = variant
-            });
-
-            return;
-        }
 
         Add(new SharedGroup(furniture, _cts.Token)
         {
+            Stain = stain,
             Position = position,
             Rotation = Quaternion.CreateFromAxisAngle(Vector3.UnitY, rotation),
             Variant = variant

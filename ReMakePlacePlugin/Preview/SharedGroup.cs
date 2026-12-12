@@ -23,22 +23,15 @@ public class SharedGroup : IDisposable
     private CancellationToken Token { get; init; }
 
     // Easy way to have unique IDs for every spawned object
-    private static uint _idCounter;
+    private static uint _idCounter = 1;
+    
     public uint Id { get; } = Interlocked.Increment(ref _idCounter);
 
     public Vector3 Position { get; set; } = Vector3.Zero;
     public Quaternion Rotation { get; set; } = Quaternion.Identity;
     public Vector3 Scale { get; set; } = Vector3.One;
-    
-    public Vector4? Color
-    {
-        get;
-        set
-        {
-            field = value;
-            SetColor(value);
-        }
-    }
+
+    public byte? Stain { get; set; }
 
     public FurnitureRef Furniture { get; init; }
     public string Path => Furniture.Path;
@@ -78,6 +71,7 @@ public class SharedGroup : IDisposable
             };
 
             Data = Memory.SharedGroupLayoutFunctions.Create(transform, Path);
+            if (Data.IsNull) return false;
             
             UpdateTransform();
             return true;
@@ -107,6 +101,7 @@ public class SharedGroup : IDisposable
     {
         ThreadSafety.AssertMainThread("Attempted to load SGL off thread!");
         UpdateTransform();
+        StartStainTask();
         
         // Lil example for loading aquarium stuff.
         // if (Path.Contains("fun_b0_m0655"))
@@ -116,8 +111,6 @@ public class SharedGroup : IDisposable
         //     LoadAquariumData(2, 116, 3); // Slot 2-5 Fishies
         //     LoadAquariumData(3, 578, 0);
         // }
-
-        ApplyStainTask(null!);
     }
 
     private unsafe bool IsLoaded()
@@ -138,6 +131,12 @@ public class SharedGroup : IDisposable
         Data.Value->SetActive(true); // Doing this specifically fixes mannequin models not spawning- however if it causes issues down the road we may have to remove this line
         Data.Value->SetTransformImpl(transform);
         ToggleVariant(); // seems you need to apply this after updating transform
+        
+        MakeSafe();
+    }
+
+    private unsafe void MakeSafe()
+    {
         Data.Value->SetColliderActive(false);
 
         MakeDoorSafe(Data.Value->ActionController1);
@@ -211,53 +210,79 @@ public class SharedGroup : IDisposable
         }
     }
 
-    private void SetColor(Vector4? color)
-    {
-        if (Data == null || TrySetColor(color)) return;
-        ApplyStainTask(null!);
-    }
-
-    private unsafe bool TrySetColor(Vector4? color)
+    private unsafe bool TrySetColor()
     { 
-        var layout = (LayoutManager*)Data.Value->Layout;
         if (!Data.Value->IsPrimaryReady()) return false;
+        if (Data.Value->StainInfo == null) return false;
         
-        ByteColor byteColor;
-        if (!color.HasValue)
+        var layout = (LayoutManager*)Data.Value->Layout;
+
+        Stain ??= Data.Value->StainInfo->DefaultStainIndex;
+
+        if (Data.Value->TryApplyStain(Stain.Value))
         {
-            byteColor = *SharedGroupLayoutInstance.GetObjectStainColorByIndex(Data.Value->StainInfo->DefaultStainIndex);
+            Data.Value->ReapplyStain();
+            return true;
         }
-        else
-        {
-            byteColor = color.Value.ToByteColor();
-        }
+        
+        var byteColor = *SharedGroupLayoutInstance.GetObjectStainColorByIndex(Stain.Value);
         
         Data.Value->ApplyStain(&byteColor);
         Data.Value->ReapplyStain();
-
+        
         return layout->StainNeedsUpdating != 1;
     }
 
+    private static uint _stainingOwner;
     private bool _stainTaskActive;
     
     private void ApplyStainTask(IFramework framework)
     {
-        Svc.Log.Verbose($"Applying stain {Color} to {Path}");
-        if (Data == null || TrySetColor(Color))
+        if (_stainingOwner != 0 && _stainingOwner != Id) return;
+        
+        if (Data.IsNull)
+        {
+            StopStainTask();
+            return;
+        }
+        
+        _stainingOwner = Id;
+        
+        Svc.Log.Verbose($"Applying stain {Stain} to {Path}");
+        if (TrySetColor())
         {
             Svc.Log.Verbose("Successfully applied stain!");
             LoadMaterial(0, MaterialKey);
             UpdateTransform(); // fixes spinning enigma partitions... LOL
-            Svc.Framework.Update -= ApplyStainTask;
-            _stainTaskActive = false;
+            
+            StopStainTask();
             return;
         }
         
         Svc.Log.Verbose("Failed to apply stain, attempting again..");
-        if (_stainTaskActive) return;
-        
-        Svc.Framework.Update += ApplyStainTask;
-        _stainTaskActive = true;
+    }
+
+    private void StartStainTask()
+    {
+        if (!_stainTaskActive)
+        {
+            Svc.Framework.Update += ApplyStainTask;
+            _stainTaskActive = true;
+        }
+
+        ApplyStainTask(null!);
+    }
+
+    private void StopStainTask()
+    {
+        if (_stainingOwner == Id)
+            _stainingOwner = 0;
+
+        if (_stainTaskActive)
+        {
+            Svc.Framework.Update -= ApplyStainTask;
+            _stainTaskActive = false;
+        }
     }
 
     public unsafe void SetTransparency(float transparency)
@@ -338,10 +363,10 @@ public class SharedGroup : IDisposable
 
     public unsafe void Dispose()
     {
+        ThreadSafety.AssertMainThread();
         Svc.Log.Verbose($"Disposing {Path}");
         
-        Svc.Framework.Update -= ApplyStainTask;
-        ThreadSafety.AssertMainThread();
+        StopStainTask();
 
         if (Data.IsNull) return;
         Memory.SharedGroupLayoutFunctions.Destroy(Data);
