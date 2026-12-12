@@ -3,13 +3,14 @@ using System.Text;
 using Dalamud.Utility.Signatures;
 using ECommons.DalamudServices;
 using FFXIVClientStructs.FFXIV.Client.LayoutEngine.Group;
+using FFXIVClientStructs.FFXIV.Client.LayoutEngine.Layer;
 using LayoutTransform = FFXIVClientStructs.FFXIV.Client.LayoutEngine.Transform;
 
 namespace ReMakePlacePlugin.Preview;
 
 public unsafe class SharedGroupLayoutFunctions
 {
-    internal delegate SharedGroupLayoutInstance* CreateDelegate(ushort layerKey, int a2, LayoutTransform* transform, byte* path, byte* a5, bool active, int objectIndex, int a8, nint a9, nint a10);
+    internal delegate SharedGroupLayoutInstance* CreateDelegate(ushort layerKey, int a2, LayoutTransform* transform, byte* path, byte* a5, bool active, uint objectIndex, uint a8, LayerManager* layerManager, nint a10);
     internal delegate SharedGroupLayoutInstance* DestroyDelegate(SharedGroupLayoutInstance** self, nint a2);
     internal delegate bool TryLoadMaterialDelegate(SharedGroupLayoutInstance* self, long slot, ushort key);
     internal delegate bool TryLoadSubMaterialDelegate(SharedGroupLayoutInstance* self, uint slot, ushort key, ushort subKey);
@@ -35,7 +36,7 @@ public unsafe class SharedGroupLayoutFunctions
         Svc.Hook.InitializeFromAttributes(this);
     }
     
-    public SharedGroupLayoutInstance* Create(LayoutTransform transform, string path)
+    public SharedGroupLayoutInstance* Create(LayoutTransform transform, string path, uint id)
     {
         if (CreateInternal is null)
             throw new InvalidOperationException("CreateLayoutInstance sig was not found!");
@@ -46,7 +47,7 @@ public unsafe class SharedGroupLayoutFunctions
 
         fixed (byte* pathPtr = buffer)
         {
-            return CreateInternal(0xFFFF, 0, &transform, pathPtr, null, true, 0, 11, 0, 0);
+            return CreateInternal(0xFFFF, 0, &transform, pathPtr, null, true, id, 12, null, 0);
         }
     }
 

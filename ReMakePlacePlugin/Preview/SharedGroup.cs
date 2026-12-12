@@ -4,7 +4,6 @@ using System.Threading;
 using System.Threading.Tasks;
 using Dalamud.Plugin.Services;
 using Dalamud.Utility;
-using Dalamud.Utility.Numerics;
 using ECommons.DalamudServices;
 using FFXIVClientStructs.FFXIV.Client.Graphics;
 using FFXIVClientStructs.FFXIV.Client.Graphics.Scene;
@@ -23,7 +22,7 @@ public class SharedGroup : IDisposable
     private CancellationToken Token { get; init; }
 
     // Easy way to have unique IDs for every spawned object
-    private static uint _idCounter = 1;
+    private static uint _idCounter;
     
     public uint Id { get; } = Interlocked.Increment(ref _idCounter);
 
@@ -70,11 +69,8 @@ public class SharedGroup : IDisposable
                 Scale = Scale
             };
 
-            Data = Memory.SharedGroupLayoutFunctions.Create(transform, Path);
-            if (Data.IsNull) return false;
-            
-            UpdateTransform();
-            return true;
+            Data = Memory.SharedGroupLayoutFunctions.Create(transform, Path, Id);
+            return !Data.IsNull;
         }
         catch (Exception e)
         {
@@ -220,14 +216,12 @@ public class SharedGroup : IDisposable
         Stain ??= Data.Value->StainInfo->DefaultStainIndex;
 
         if (Data.Value->TryApplyStain(Stain.Value))
-        {
-            Data.Value->ReapplyStain();
             return true;
-        }
         
-        var byteColor = *SharedGroupLayoutInstance.GetObjectStainColorByIndex(Stain.Value);
+        ByteColor* byteColor = SharedGroupLayoutInstance.GetObjectStainColorByIndex(Stain.Value);
+        if (byteColor == null) return false;
         
-        Data.Value->ApplyStain(&byteColor);
+        Data.Value->ApplyStain(byteColor);
         Data.Value->ReapplyStain();
         
         return layout->StainNeedsUpdating != 1;
